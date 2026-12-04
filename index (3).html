@@ -1,0 +1,1454 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monopólio PT 3D</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{width:100%;min-height:100%;}
+  body{
+    font-family:Inter,system-ui,sans-serif;
+    background:radial-gradient(1200px 700px at 30% -10%, #1e3a5f 0%, #0f172a 55%, #0b1020 100%);
+    color:#e2e8f0;padding:12px;overflow-x:hidden;
+  }
+  h1{
+    text-align:center;color:#fbbf24;font-size:24px;margin-bottom:6px;
+    text-shadow:0 2px 12px rgba(251,191,36,.45),0 1px 0 #7c2d12;letter-spacing:1px;
+  }
+  h1 .sub{display:block;font-size:11px;color:#94a3b8;letter-spacing:4px;text-transform:uppercase;font-weight:600;}
+
+  #topBar{display:flex;justify-content:center;gap:8px;margin-bottom:8px;}
+  #topBar button{
+    background:#1e293b;color:#fbbf24;border:1px solid #334155;border-radius:10px;
+    padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;
+  }
+  #topBar button:hover{background:#334155;}
+
+  #wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start;}
+
+  /* ---------- CENA 3D ---------- */
+  #scene{flex:0 0 auto;perspective:1500px;perspective-origin:50% 40%;}
+  #boardWrap{
+    transform-style:preserve-3d;
+    transform:rotateX(52deg) rotateZ(0deg);
+    transition:transform .8s cubic-bezier(.2,.8,.2,1);
+  }
+  #board{
+    display:grid;
+    grid-template-columns:repeat(11, 60px);
+    grid-template-rows:repeat(11, 60px);
+    gap:3px;
+    transform-style:preserve-3d;
+    background:linear-gradient(150deg,#5b3a21 0%,#3f2712 45%,#54351c 100%);
+    background-image:
+      repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 2px, transparent 2px 26px),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 23px),
+      linear-gradient(150deg,#5b3a21 0%,#3f2712 45%,#54351c 100%);
+    padding:16px;border-radius:18px;
+    box-shadow:0 60px 60px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.2), inset 0 0 40px rgba(0,0,0,.5);
+  }
+  .sq{
+    background:linear-gradient(160deg,#fdfcf7,#e7e2d3);
+    color:#1f2937;border-radius:5px;font-size:8.5px;
+    position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+    padding:2px;overflow:visible;text-align:center;line-height:1.12;font-weight:700;
+    box-shadow:inset 0 -2px 4px rgba(0,0,0,.15), 0 1px 0 rgba(255,255,255,.6);
+    transform-style:preserve-3d;
+  }
+  .sq .bar{position:absolute;top:0;left:0;right:0;height:13px;z-index:1;}
+  .sq.bottom .bar{top:auto;bottom:0;}
+  .sq.left .bar{width:13px;height:100%;right:auto;}
+  .sq.right .bar{width:13px;height:100%;left:auto;}
+  .sq.corner{background:linear-gradient(160deg,#f7e8c8,#e3cfa2);font-size:9.5px;justify-content:center;}
+  .sq.center{
+    background:transparent !important;box-shadow:none !important;outline:none !important;
+    grid-column:2 / span 9;grid-row:2 / span 9;position:relative;
+    display:block;transform-style:preserve-3d;overflow:visible;
+  }
+  .sq .price{font-size:7.5px;font-weight:600;color:#6b7280;}
+  .sq.owned{box-shadow:inset 0 0 0 2.5px currentColor, 0 3px 6px rgba(0,0,0,.25);}
+  .sq.landed{animation:land .9s ease;}
+  @keyframes land{0%{transform:translateZ(0)}35%{transform:translateZ(14px)}100%{transform:translateZ(0)}}
+
+  /*Tokens 3D (contra-rotação para ficarem de pé)*/
+  .tokens{position:absolute;top:3px;left:3px;display:flex;flex-wrap:wrap;gap:2px;z-index:5;}
+  .sq.bottom .tokens,.sq.top .tokens{top:auto;bottom:16px;}
+  /*Pinos 3D dos jogadores (de pé sobre o tabuleiro)*/
+  .pinWrap{position:relative;width:16px;height:14px;transform-style:preserve-3d;}
+  .pinShadow{
+    position:absolute;left:1px;top:0;width:14px;height:14px;border-radius:50%;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,.55), rgba(0,0,0,0) 68%);
+    transform:translateZ(.5px);
+  }
+  .pin{
+    position:absolute;left:0;bottom:1px;width:16px;height:36px;
+    transform-origin:50% 100%;transform:rotateX(-52deg);
+    transform-style:preserve-3d;
+  }
+  .pinBase{
+    position:absolute;bottom:0;left:0;width:16px;height:9px;border-radius:50%;
+    background:radial-gradient(ellipse at 38% 28%, var(--pc), color-mix(in srgb, var(--pc) 45%, #000) 80%);
+    box-shadow:inset 0 1px 2px rgba(255,255,255,.55), inset 0 -2px 3px rgba(0,0,0,.5);
+  }
+  .pinStem{
+    position:absolute;bottom:7px;left:5.5px;width:5px;height:17px;border-radius:2.5px;
+    background:linear-gradient(90deg, color-mix(in srgb, var(--pc) 45%, #000), var(--pc) 45%, color-mix(in srgb, var(--pc) 65%, #fff));
+  }
+  .pinHead{
+    position:absolute;top:0;left:2px;width:12px;height:12px;border-radius:50%;
+    background:radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--pc) 72%, #fff), var(--pc) 55%, color-mix(in srgb, var(--pc) 45%, #000) 90%);
+    box-shadow:inset -2px -2px 3px rgba(0,0,0,.35);
+  }
+  .pinWrap.cur .pin{animation:pinHop 1.4s ease-in-out infinite;}
+  @keyframes pinHop{0%,100%{transform:rotateX(-52deg) translateZ(0)}50%{transform:rotateX(-52deg) translateZ(5px)}}
+  .house3d{
+    position:absolute;right:3px;bottom:16px;font-size:10px;z-index:5;
+    transform:translateZ(8px) rotateX(-52deg);
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));
+  }
+  .sq:not(.bottom):not(.top) .house3d{right:auto;left:16px;bottom:3px;}
+
+  #centerLogo{
+    position:absolute;top:9%;left:0;right:0;
+    text-align:center;color:#fde68a;font-weight:900;font-size:20px;letter-spacing:2px;
+    text-shadow:0 3px 10px rgba(0,0,0,.8),0 1px 0 #7c2d12;
+    line-height:1.3;
+  }
+  #centerLogo small{display:block;font-size:9px;color:#fecaca;letter-spacing:3px;font-weight:700;}
+  #centerLogo .coin{
+    display:inline-block;font-size:26px;animation:spinCoin 4s linear infinite;
+  }
+  @keyframes spinCoin{0%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
+
+  /* ---------- PAINEL ---------- */
+  #panel{
+    flex:1 1 320px;max-width:360px;min-width:300px;
+    background:linear-gradient(160deg,rgba(30,41,59,.95),rgba(15,23,42,.95));
+    border:1px solid rgba(148,163,184,.25);border-radius:16px;padding:16px;
+    display:flex;flex-direction:column;gap:10px;
+    box-shadow:0 20px 50px rgba(0,0,0,.5);
+  }
+  #panel h2{font-size:14px;color:#fbbf24;letter-spacing:1px;}
+
+  #diceRow{display:flex;align-items:center;gap:14px;justify-content:center;min-height:64px;}
+  .dice3d{
+    width:44px;height:44px;position:relative;transform-style:preserve-3d;
+    transition:transform 1s cubic-bezier(.2,.9,.3,1.2);
+  }
+  .dice3d .face{
+    position:absolute;width:44px;height:44px;border-radius:9px;
+    background:linear-gradient(145deg,#fff,#d6d3d1);
+    box-shadow:inset 0 0 8px rgba(0,0,0,.15);
+    display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:6px;
+  }
+  .pip{width:8px;height:8px;border-radius:50%;background:#0f172a;align-self:center;justify-self:center;box-shadow:inset 0 1px 2px #000;}
+  .f1 .pip:nth-child(1){grid-area:2/2}
+  .f2 .pip:nth-child(1){grid-area:1/1}.f2 .pip:nth-child(2){grid-area:3/3}
+  .f3 .pip:nth-child(1){grid-area:1/1}.f3 .pip:nth-child(2){grid-area:2/2}.f3 .pip:nth-child(3){grid-area:3/3}
+  .f4 .pip:nth-child(1){grid-area:1/1}.f4 .pip:nth-child(2){grid-area:1/3}.f4 .pip:nth-child(3){grid-area:3/1}.f4 .pip:nth-child(4){grid-area:3/3}
+  .f5 .pip:nth-child(1){grid-area:1/1}.f5 .pip:nth-child(2){grid-area:1/3}.f5 .pip:nth-child(3){grid-area:2/2}.f5 .pip:nth-child(4){grid-area:3/1}.f5 .pip:nth-child(5){grid-area:3/3}
+  .f6 .pip:nth-child(1){grid-area:1/1}.f6 .pip:nth-child(2){grid-area:1/3}.f6 .pip:nth-child(3){grid-area:2/1}.f6 .pip:nth-child(4){grid-area:2/3}.f6 .pip:nth-child(5){grid-area:3/1}.f6 .pip:nth-child(6){grid-area:3/3}
+  .face.fr{transform:rotateY(90deg) translateZ(22px)}
+  .face.bk{transform:rotateY(180deg) translateZ(22px)}
+  .face.lf{transform:rotateY(-90deg) translateZ(22px)}
+  .face.rt{transform:rotateX(90deg) translateZ(22px)}
+  .face.tp{transform:rotateX(-90deg) translateZ(22px)}
+  #diceResult{font-size:26px;font-weight:900;color:#fbbf24;text-shadow:0 2px 8px rgba(251,191,36,.5);}
+
+  #turnInfo{font-size:13px;color:#cbd5e1;text-align:center;background:rgba(2,6,23,.5);border-radius:8px;padding:6px;}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;}
+  .btnrow button{
+    flex:1;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#1c1917;border:none;border-radius:10px;
+    padding:10px 8px;font-weight:800;font-size:13px;cursor:pointer;
+    box-shadow:0 4px 0 #b45309, 0 6px 14px rgba(0,0,0,.4);
+    transition:transform .08s, box-shadow .08s;
+  }
+  .btnrow button:hover:not(:disabled){filter:brightness(1.08);}
+  .btnrow button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #b45309;}
+  .btnrow button:disabled{background:#374151;color:#6b7280;box-shadow:none;cursor:not-allowed;}
+  .btn-green{background:linear-gradient(180deg,#4ade80,#16a34a) !important;box-shadow:0 4px 0 #14532d,0 6px 14px rgba(0,0,0,.4) !important;color:#052e16 !important;}
+
+  #msg{font-size:13px;color:#fde68a;min-height:18px;text-align:center;font-weight:700;}
+  .players{display:flex;flex-direction:column;gap:6px;}
+  .pcard{
+    display:flex;align-items:center;gap:8px;background:rgba(2,6,23,.6);
+    border-radius:10px;padding:7px 10px;font-size:12px;border-left:5px solid;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06);transition:all .3s;
+  }
+  .pcard.active{outline:2px solid #fbbf24;background:rgba(251,191,36,.08);transform:scale(1.02);}
+  .pcard.dead{opacity:.35;text-decoration:line-through;}
+  .pcard.shake{animation:shake .5s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .pchip{width:16px;height:16px;border-radius:50%;border:2px solid rgba(0,0,0,.5);flex-shrink:0;box-shadow:inset -2px -2px 4px rgba(0,0,0,.3), inset 2px 2px 4px rgba(255,255,255,.4);}
+  #log{flex:1;overflow-y:auto;background:rgba(2,6,23,.55);border-radius:10px;padding:8px;font-size:11.5px;max-height:230px;min-height:140px;scrollbar-width:thin;}
+  #log div{margin-bottom:4px;border-bottom:1px dashed #334155;padding-bottom:3px;}
+  #log div:first-child{color:#fde68a;font-weight:700;}
+
+  /* ---------- SETUP ---------- */
+  #setup{position:fixed;inset:0;background:radial-gradient(700px 500px at 50% 30%,rgba(30,58,95,.97),rgba(11,16,32,.98));display:flex;align-items:center;justify-content:center;z-index:50;}
+  #setupBox{background:linear-gradient(160deg,#1e293b,#0f172a);padding:30px;border-radius:20px;text-align:center;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);box-shadow:0 30px 80px rgba(0,0,0,.7);max-width:400px;}
+  #setupBox h2{color:#fbbf24;margin-bottom:6px;font-size:26px;text-shadow:0 2px 10px rgba(251,191,36,.4);}
+  #setupBox .big{font-size:34px;margin-bottom:6px;}
+  #setupBox input{width:170px;padding:8px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;margin:3px;font-size:13px;text-align:center;}
+  #setupBox p{font-size:12px;color:#94a3b8;margin-top:12px;}
+  .numBtn{
+    width:60px;height:60px;font-size:22px !important;padding:0 !important;flex:none !important;
+  }
+
+  /* ---------- CARTAS ---------- */
+  #overlay{position:fixed;inset:0;background:rgba(2,6,23,.8);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:60;}
+  #cardBox{
+    background:linear-gradient(165deg,#fffbeb,#fef3c7);color:#1c1917;border-radius:18px;padding:26px 24px;max-width:360px;width:90%;
+    text-align:center;box-shadow:0 30px 70px rgba(0,0,0,.7), inset 0 0 0 2px rgba(180,83,9,.3);
+    animation:cardIn .45s cubic-bezier(.2,.9,.3,1.3);
+  }
+  @keyframes cardIn{0%{transform:scale(.5) rotateY(180deg);opacity:0}100%{transform:scale(1) rotateY(0);opacity:1}}
+  #cardBox h3{margin-bottom:10px;font-size:18px;color:#92400e;}
+  #cardBox p{font-size:14px;margin-bottom:16px;font-weight:600;}
+  #cardBox .emoji{font-size:36px;margin-bottom:6px;}
+  #cardBox button{
+    background:linear-gradient(180deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:10px;
+    padding:10px 22px;font-weight:800;font-size:14px;cursor:pointer;margin:0 4px;box-shadow:0 4px 0 #92400e;
+  }
+  #cardBox button:active{transform:translateY(3px);box-shadow:0 1px 0 #92400e;}
+  #cardBox button.green{background:linear-gradient(180deg,#22c55e,#15803d);box-shadow:0 4px 0 #14532d;}
+
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:70;display:none;}
+
+  /* ---------- TEKKLE (dachshund de chocolate) ---------- */
+  #tekkle{
+    position:absolute;top:50%;left:50%;
+    width:150px;height:120px;margin:-105px 0 0 -75px;
+    transform-style:preserve-3d;
+    transform-origin:50% 100%;
+    transform:rotateX(-52deg);
+    animation:dogBounce 2.6s ease-in-out infinite;
+  }
+  #tekkle svg{overflow:visible;}
+  .dk-tail{transform-origin:150px 58px;animation:tailWag .5s ease-in-out infinite alternate;}
+  .dk-earL,.dk-earR{animation:earFlop 2.6s ease-in-out infinite;}
+  .dk-earL{transform-origin:24px 52px;}
+  .dk-earR{transform-origin:136px 52px;}
+  .dk-eyeL,.dk-eyeR{animation:blink 4s infinite;}
+  .dk-tongue{animation:tonguePant 1.3s ease-in-out infinite;transform-origin:75px 62px;}
+  .dk-shadow{animation:shadowPulse 2.6s ease-in-out infinite;}
+  #bark{
+    position:absolute;top:-30px;right:-12px;
+    background:#fff;color:#1c1917;font-weight:900;font-size:12px;
+    border-radius:12px;padding:4px 10px;opacity:0;
+    box-shadow:0 4px 10px rgba(0,0,0,.4);
+    animation:bark 5.2s ease-in-out infinite;
+  }
+  #bark::after{content:"";position:absolute;bottom:-6px;left:14px;border:6px solid transparent;border-top-color:#fff;border-bottom:none;}
+  #tekkleName{
+    position:absolute;bottom:-24px;left:50%;transform:translateX(-50%);
+    color:#fcd9b8;font-weight:900;font-size:11px;letter-spacing:2px;text-shadow:0 2px 4px #000;
+  }
+  @keyframes dogBounce{0%,100%{transform:rotateX(-52deg)}50%{transform:rotateX(-52deg) translateZ(12px)}}
+  @keyframes shadowPulse{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.2;transform:scale(.92)}}
+  @keyframes tailWag{from{transform:rotate(-18deg)}to{transform:rotate(24deg)}}
+  @keyframes earFlop{0%,100%{transform:rotate(0)}30%{transform:rotate(-10deg)}60%{transform:rotate(6deg)}}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+  @keyframes tonguePant{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.6)}}
+  @keyframes bark{0%,84%,100%{opacity:0}88%{opacity:1;transform:translateY(0)}92%{opacity:1;transform:translateY(-6px)}96%{opacity:1}}
+
+  /* ---------- ONLINE ---------- */
+  #onlineSection{margin-top:16px;border-top:1px dashed #334155;padding-top:12px;}
+  #onlineSection p{font-size:12px;color:#93c5fd;font-weight:700;}
+  #netBox textarea{
+    width:100%;height:56px;background:#020617;color:#e2e8f0;border:1px solid #475569;
+    border-radius:8px;font-size:10px;padding:6px;margin:4px 0;box-sizing:border-box;
+  }
+  #netBox button{background:#334155;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:12px;cursor:pointer;font-weight:700;margin:4px 2px;}
+  .netHint{font-size:11px !important;color:#64748b !important;font-weight:500 !important;}
+  .netTag{font-size:10px;background:#14532d;color:#bbf7d0;border-radius:6px;padding:2px 8px;margin-left:6px;font-weight:700;}
+
+  /* ---------- MOBILE ---------- */
+  @media (max-width:760px){
+    body{padding:8px;}
+    #wrap{flex-direction:column;align-items:center;gap:10px;}
+    #scene{transform-origin:top left;}
+    #panel{max-width:100%;width:100%;min-width:0;padding:12px;}
+    .btnrow button{padding:13px 6px;font-size:12px;}
+    h1{font-size:18px;}
+    #log{max-height:150px;}
+  }
+
+  /* cores dos grupos */
+  /* ---------- GESTÃO DE PROPRIEDADES ---------- */
+  #mgmt{position:fixed;inset:0;background:rgba(2,6,23,.85);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:55;}
+  #mgmtBox{
+    background:linear-gradient(165deg,#1e293b,#0f172a);border:1px solid #334155;
+    border-radius:16px;padding:20px;max-width:480px;width:92%;max-height:85vh;overflow-y:auto;color:#e2e8f0;
+    box-shadow:0 30px 70px rgba(0,0,0,.7);font-size:13px;
+  }
+  #mgmtBox h3{color:#fbbf24;margin-bottom:8px;font-size:16px;}
+  #mgmtBox h4{color:#93c5fd;margin:10px 0 6px;font-size:13px;}
+  .mgRow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid #334155;font-size:12.5px;}
+  .mgDot{width:12px;height:12px;border-radius:3px;flex-shrink:0;border:1px solid rgba(0,0,0,.4);}
+  .mgBtn{background:#334155;color:#e2e8f0;border:none;border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer;font-weight:700;margin-left:auto;}
+  .mgBtn:hover{background:#475569;}
+  .mgBtn.red{background:#7f1d1d;}
+  .mgBtn.red:hover{background:#991b1b;}
+  #mgmtBox select{background:#020617;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:6px;font-size:12px;max-width:180px;margin:4px 2px;}
+  #mgmtBox .tradeRow{margin:6px 0;}
+  #mgmtBox .closeBtn{margin-top:12px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#1c1917;border:none;border-radius:8px;padding:8px 20px;font-weight:800;cursor:pointer;}
+
+  .group-brown{background:linear-gradient(180deg,#92603a,#6b3f1e)}
+  .group-teal{background:linear-gradient(180deg,#2dd4bf,#0d9488)}
+  .group-pink{background:linear-gradient(180deg,#f472b6,#be185d)}
+  .group-orange{background:linear-gradient(180deg,#fb923c,#ea580c)}
+  .group-red{background:linear-gradient(180deg,#f87171,#b91c1c)}
+  .group-yellow{background:linear-gradient(180deg,#fde047,#ca8a04)}
+  .group-green{background:linear-gradient(180deg,#4ade80,#15803d)}
+  .group-blue{background:linear-gradient(180deg,#60a5fa,#1d4ed8)}
+  .rail{background:linear-gradient(180deg,#475569,#1e293b)}
+  .util{background:linear-gradient(180deg,#a78bfa,#6d28d9)}
+</style>
+</head>
+<body>
+<h1>🏘️ MONOPÓLIO PT <span class="sub">edição 3D</span></h1>
+<div id="topBar">
+  <button id="tiltBtn">📐 Mudar ângulo</button>
+  <button id="soundBtn">🔊 Som: ligado</button>
+</div>
+<div id="wrap">
+  <div id="scene"><div id="boardWrap"><div id="board"></div></div></div>
+  <div id="panel">
+    <div id="diceRow">
+      <div class="dice3d" id="die1"></div>
+      <div id="diceResult">🎲</div>
+      <div class="dice3d" id="die2"></div>
+    </div>
+    <div id="turnInfo">—</div>
+    <div class="btnrow">
+      <button id="rollBtn">🎲 Lançar dados</button>
+      <button id="endBtn" disabled>➡️ Terminar turno</button>
+      <button id="buildBtn" disabled hidden>🏠 Casa (200€)</button>
+      <button id="hotelBtn" disabled hidden>🏨 Hotel (troca)</button>
+      <button id="mgmtBtn" hidden>💼 Propriedades</button>
+    </div>
+    <div id="msg"></div>
+    <div class="players" id="players"></div>
+    <h2>📜 Registo do jogo</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<div id="setup">
+  <div id="setupBox">
+    <div class="big">🏘️🎲💵</div>
+    <h2>Monopólio PT</h2>
+    <p style="margin-bottom:12px;">Escolhe o número de jogadores:</p>
+    <div class="btnrow" style="justify-content:center;">
+      <button class="numBtn" data-n="1">1</button>
+      <button class="numBtn" data-n="2">2</button>
+      <button class="numBtn" data-n="3">3</button>
+      <button class="numBtn" data-n="4">4</button>
+    </div>
+    <div id="names"></div>
+    <button id="startBtn" style="margin-top:16px;display:none;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#1c1917;border:none;border-radius:12px;padding:12px 26px;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 4px 0 #b45309;">▶️ Começar jogo</button>
+    <p>No modo de 1 jogador, jogas contra 3 adversários automáticos.<br>No modo local a 2-4, alterna o turno entre jogadores no mesmo ecrã.</p>
+    <div id="onlineSection">
+      <p>🌐 Jogar online (2 jogadores, ligação direta)</p>
+      <div>
+        <button id="hostBtn">🔑 Criar partida</button>
+        <button id="joinBtn">🚪 Entrar com código</button>
+      </div>
+      <div id="netBox"></div>
+      <div id="serverSection" style="margin-top:12px;border-top:1px dashed #334155;padding-top:10px;">
+        <p>⚡ Modo rápido com servidor (recomendado)</p>
+        <input id="srvUrl" placeholder="URL do servidor (ex.: https://jogo.atmaya.pt)" style="width:90%;max-width:300px;padding:7px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:11px;margin:4px 0;">
+        <div>
+          <button id="srvHost">🔑 Criar sala</button>
+          <input id="roomCode" placeholder="Código" style="width:90px;padding:7px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:12px;text-align:center;">
+          <button id="srvJoin">🚪 Entrar na sala</button>
+        </div>
+        <div id="srvBox"></div>
+        <p class="netHint">Com o servidor da atmaya a correr o ficheiro server.js, basta criar uma sala e enviar a ligação ao adversário: ele clica e entra, sem copiar códigos longos. Se o jogo for aberto a partir do próprio servidor, nem precisas de indicar o URL.</p>
+      </div>
+      <p class="netHint">Nota: o modo online precisa de internet e funciona com o ficheiro aberto no browser. A pré-visualização aqui bloqueia ligações externas, por isso descarrega o HTML para jogar online. Ambos os jogadores trocam dois códigos (por WhatsApp, email, etc.) e ficam ligados diretamente, sem servidor.</p>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div id="cardBox">
+    <div class="emoji" id="cardEmoji">🃏</div>
+    <h3 id="cardTitle"></h3>
+    <p id="cardText"></p>
+    <div><button id="cardBtnOk">OK</button><button id="cardBtnBuy" class="green">Comprar</button></div>
+  </div>
+</div>
+<div id="mgmt"><div id="mgmtBox"></div></div>
+<canvas id="confetti"></canvas>
+
+<script>
+/* ================= DADOS ================= */
+const BOARD = [
+  {n:"Partida", t:"go", e:"🚩"},
+  {n:"Aveiro", g:"brown", p:60, r:2},
+  {n:"Sorte", t:"chance", e:"❓"},
+  {n:"Coimbra", g:"brown", p:60, r:4},
+  {n:"Imposto", t:"tax", amt:100, e:"💰"},
+  {n:"Est. Campanhã", g:"rail", p:200, r:25, e:"🚂"},
+  {n:"Viseu", g:"teal", p:100, r:6},
+  {n:"Caixa Comunitária", t:"chest", e:"🎁"},
+  {n:"Vila Real", g:"teal", p:100, r:6},
+  {n:"Braga", g:"teal", p:120, r:8},
+  {n:"Cadeia", t:"jail", e:"⛓️"},
+  {n:"Setúbal", g:"pink", p:140, r:10},
+  {n:"Comp. Elétrica", g:"util", p:150, r:0, e:"💡"},
+  {n:"Évora", g:"pink", p:140, r:10},
+  {n:"Beja", g:"pink", p:160, r:12},
+  {n:"Est. Sta. Apolónia", g:"rail", p:200, r:25, e:"🚂"},
+  {n:"Faro", g:"orange", p:180, r:14},
+  {n:"Caixa Comunitária", t:"chest", e:"🎁"},
+  {n:"Portalegre", g:"orange", p:180, r:14},
+  {n:"Santarém", g:"orange", p:200, r:16},
+  {n:"Paragem Livre", t:"free", e:"🅿️"},
+  {n:"Caldas da Rainha", g:"red", p:220, r:18},
+  {n:"Sorte", t:"chance", e:"❓"},
+  {n:"Leiria", g:"red", p:220, r:18},
+  {n:"Figueira da Foz", g:"red", p:240, r:20},
+  {n:"Est. do Oriente", g:"rail", p:200, r:25, e:"🚂"},
+  {n:"Guimarães", g:"yellow", p:260, r:22},
+  {n:"Viana do C.º", g:"yellow", p:260, r:22},
+  {n:"Comp. das Águas", g:"util", p:150, r:0, e:"🚰"},
+  {n:"Barcelos", g:"yellow", p:280, r:24},
+  {n:"Vai p/ Cadeia", t:"gotojail", e:"🚔"},
+  {n:"Açores", g:"green", p:300, r:26},
+  {n:"Madeira", g:"green", p:300, r:26},
+  {n:"Caixa Comunitária", t:"chest", e:"🎁"},
+  {n:"Sines", g:"green", p:320, r:28},
+  {n:"Est. Entrecampos", g:"rail", p:200, r:25, e:"🚂"},
+  {n:"Sorte", t:"chance", e:"❓"},
+  {n:"Sintra", g:"blue", p:350, r:35},
+  {n:"Imposto de Luxo", t:"tax", amt:150, e:"💎"},
+  {n:"Lisboa", g:"blue", p:400, r:50},
+];
+const GROUPS = {
+  brown:{rentMult:[1,5,15,45,80,110], count:2},
+  teal:{rentMult:[1,5,15,45,80,110], count:3},
+  pink:{rentMult:[1,10,30,90,160,220], count:3},
+  orange:{rentMult:[1,10,30,90,160,220], count:3},
+  red:{rentMult:[1,20,60,180,320,430], count:3},
+  yellow:{rentMult:[1,20,60,180,320,430], count:3},
+  green:{rentMult:[1,40,100,300,450,600], count:3},
+  blue:{rentMult:[1,50,150,450,625,750], count:2},
+};
+const CHANCE = [
+  {t:"Avança até à Partida e recebe 200€!", go:0, e:"🎉"},
+  {t:"Avança até Lisboa! Se não tiver dono, podes comprá-la.", go:39, e:"🏛️"},
+  {t:"Apanha o comboio! Avança até à próxima Estação.", rail:true, e:"🚂"},
+  {t:"O banco paga-te um prémio de 100€.", gain:100, e:"💵"},
+  {t:"Paga 50€ por reparações em casa.", gain:-50, e:"🔧"},
+  {t:"Retrocede 3 casas.", move:-3, e:"↩️"},
+  {t:"Multa por excesso de velocidade: paga 30€.", gain:-30, e:"🚨"},
+];
+const CHEST = [
+  {t:"Recebes 100€ de dividendos.", gain:100, e:"📈"},
+  {t:"Encontras 50€ na rua.", gain:50, e:"🪙"},
+  {t:"Recebeste uma herança de 120€.", gain:120, e:"📜"},
+  {t:"Paga 80€ de despesas hospitalares.", gain:-80, e:"🏥"},
+  {t:"Reembolso de impostos: recebe 60€.", gain:60, e:"🧾"},
+  {t:"Do teu aniversário recebes 30€ de cada jogador.", birthday:30, e:"🎂"},
+];
+const COLORS = ["#ef4444","#3b82f6","#22c55e","#eab308"];
+const NAMES = ["Vermelho","Azul","Verde","Amarelo"];
+const HOUSE_COST = 200;
+
+/* ================= SOM (Web Audio) ================= */
+let AC = null, soundOn = true;
+function ac(){ if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==="suspended")AC.resume(); return AC; }
+function tone(f, dur, type, vol, delay){
+  if(!soundOn) return;
+  const ctx = ac(), o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type||"sine"; o.frequency.value = f;
+  const t0 = ctx.currentTime + (delay||0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol||0.15, t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t0); o.stop(t0+dur+0.05);
+}
+function noise(dur, vol, delay){
+  if(!soundOn) return;
+  const ctx = ac(), n = ctx.sampleRate*dur, buf = ctx.createBuffer(1,n,ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for(let i=0;i<n;i++) d[i] = (Math.random()*2-1) * (1 - i/n);
+  const s = ctx.createBufferSource(); s.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = vol||0.1;
+  const t0 = ctx.currentTime+(delay||0);
+  s.connect(g).connect(ctx.destination); s.start(t0);
+}
+const SFX = {
+  dice(){ for(let i=0;i<6;i++) noise(0.06, 0.12, i*0.11); },
+  step(){ tone(520+Math.random()*80, 0.06, "square", 0.05); },
+  coin(){ tone(880,0.1,"square",0.12); tone(1318,0.18,"square",0.12,0.08); },
+  pay(){ tone(220,0.15,"sawtooth",0.12); tone(160,0.25,"sawtooth",0.12,0.1); },
+  card(){ tone(660,0.08,"triangle",0.12); tone(990,0.12,"triangle",0.12,0.07); },
+  jail(){ tone(140,0.5,"sawtooth",0.18); tone(110,0.6,"sawtooth",0.18,0.25); },
+  house(){ tone(440,0.08,"triangle",0.12); tone(550,0.08,"triangle",0.12,0.09); tone(660,0.14,"triangle",0.12,0.18); },
+  win(){ [523,659,784,1047,784,1047].forEach((f,i)=>tone(f,0.22,"triangle",0.16,i*0.16)); },
+  bust(){ tone(200,0.3,"sawtooth",0.15); tone(150,0.4,"sawtooth",0.15,0.2); tone(100,0.6,"sawtooth",0.15,0.4); },
+};
+document.getElementById("soundBtn").onclick = function(){
+  soundOn = !soundOn;
+  this.textContent = soundOn ? "🔊 Som: ligado" : "🔇 Som: desligado";
+  if(soundOn) tone(660,0.1,"sine",0.1);
+};
+
+/* ================= ESTADO ================= */
+let players = [], cur = 0, rolled = false, extraTurn = false;
+let owned = {}, houses = {};
+let inPrison = [0,0,0,0], prisonTries = [0,0,0,0];
+let gameOver = false, animating = false;
+const logEl = document.getElementById("log");
+const boardEl = document.getElementById("board");
+function money(n){ return n + "€"; }
+function log(t){ lastLogLine = t; const d = document.createElement("div"); d.textContent = t; logEl.prepend(d); }
+
+/* ================= DADOS 3D ================= */
+function buildDie(id){
+  const el = document.getElementById(id);
+  el.innerHTML = "";
+  // faces: frente=1, topo=2, direita=3, trás=4, esquerda=5, baixo=6
+  const faceTransforms = [
+    "translateZ(22px)",
+    "rotateX(-90deg) translateZ(22px)",
+    "rotateX(90deg) translateZ(22px)",
+    "rotateY(180deg) translateZ(22px)",
+    "rotateY(-90deg) translateZ(22px)",
+    "rotateY(90deg) translateZ(22px)"
+  ];
+  for(let i=0;i<6;i++){
+    const val = i+1;
+    const div = document.createElement("div");
+    div.className = "face f"+val;
+    div.style.transform = faceTransforms[i];
+    for(let p=0;p<val;p++){
+      const pip = document.createElement("div");
+      pip.className = "pip";
+      div.appendChild(pip);
+    }
+    el.appendChild(div);
+  }
+}
+buildDie("die1"); buildDie("die2");
+const DIE_ROT = {1:[0,0],2:[-90,0],3:[0,90],4:[0,-90],5:[90,0],6:[180,0]};
+function showDie(id, val, spin){
+  const el = document.getElementById(id);
+  const [rx,ry] = DIE_ROT[val];
+  const s = (spin? 720+Math.floor(Math.random()*360) : 0);
+  el.style.transform = "rotateX("+(rx+s)+"deg) rotateY("+(ry+s)+"deg)";
+}
+
+/* ================= ONLINE (WebRTC sem servidor) ================= */
+const NET={mode:null,pc:null,ch:null,me:0};
+let lastLogLine="";
+function netSend(o){ if(NET.ch && NET.ch.readyState==="open") NET.ch.send(JSON.stringify(o)); }
+function codeOf(desc){ return btoa(unescape(encodeURIComponent(JSON.stringify(desc)))); }
+function descOf(code){ return JSON.parse(decodeURIComponent(escape(atob(code.trim())))); }
+function newPC(){ return new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]}); }
+function gatherDone(pc){
+  return new Promise(r=>{
+    if(pc.iceGatheringState==="complete") return r();
+    pc.addEventListener("icegatheringstatechange",()=>{ if(pc.iceGatheringState==="complete") r(); });
+    setTimeout(r,4000);
+  });
+}
+function wireChannelHost(){
+  NET.ch.onopen = startOnlineGame;
+  NET.ch.onmessage = e=>{ try{ netHostMsg(JSON.parse(e.data)); }catch(err){} };
+}
+async function netHostStart(){
+  try{
+    NET.mode="host"; NET.me=0;
+    NET.pc = newPC();
+    NET.ch = NET.pc.createDataChannel("game");
+    wireChannelHost();
+    const offer = await NET.pc.createOffer();
+    await NET.pc.setLocalDescription(offer);
+    document.getElementById("netBox").innerHTML = "<p class='netHint'>A gerar código...</p>";
+    await gatherDone(NET.pc);
+    showNetHostCode(codeOf(NET.pc.localDescription));
+  }catch(e){ netError(e); }
+}
+function showNetHostCode(code){
+  const box=document.getElementById("netBox");
+  box.innerHTML = "<p>1️⃣ Copia este código e envia ao adversário:</p>"+
+    "<textarea readonly id='netTA'>"+code+"</textarea>"+
+    "<p>2️⃣ Cola aqui a resposta dele e liga:</p>"+
+    "<textarea id='netTA2'></textarea>"+
+    "<button id='netGo2'>🔌 Ligar</button>"+
+    "<p class='netHint' id='netStatus'>À espera da resposta...</p>";
+  document.getElementById("netGo2").onclick = async ()=>{
+    const v = document.getElementById("netTA2").value;
+    if(!v.trim()) return;
+    try{
+      await NET.pc.setRemoteDescription(descOf(v));
+      document.getElementById("netStatus").textContent = "A ligar...";
+    }catch(e){ netError(e); }
+  };
+}
+async function netGuestJoin(){
+  const box=document.getElementById("netBox");
+  box.innerHTML = "<p>1️⃣ Cola aqui o código do anfitrião:</p>"+
+    "<textarea id='netTA'></textarea><button id='netGo1'>Gerar resposta</button>"+
+    "<div id='netStep2'></div>";
+  document.getElementById("netGo1").onclick = async ()=>{
+    const v=document.getElementById("netTA").value;
+    if(!v.trim()) return;
+    try{
+      NET.mode="guest"; NET.me=1;
+      NET.pc = newPC();
+      NET.pc.ondatachannel = e=>{ NET.ch=e.channel; NET.ch.onopen=startOnlineGame; NET.ch.onmessage=ev=>{ try{ netGuestMsg(JSON.parse(ev.data)); }catch(err){} }; };
+      await NET.pc.setRemoteDescription(descOf(v));
+      const ans = await NET.pc.createAnswer();
+      await NET.pc.setLocalDescription(ans);
+      document.getElementById("netStep2").innerHTML = "<p>2️⃣ Copia esta resposta e envia ao anfitrião:</p>"+
+        "<textarea readonly>"+codeOf(NET.pc.localDescription)+"</textarea>"+
+        "<p class='netHint'>O jogo começa automaticamente quando o anfitrião colar o código.</p>";
+    }catch(e){ netError(e); }
+  };
+}
+function netError(e){
+  document.getElementById("netBox").innerHTML += "<p class='netHint' style='color:#f87171;'>Erro: "+(e.message||e)+" — tenta de novo.</p>";
+}
+function startOnlineGame(){
+  players = [
+    {name:"Anfitrião", pos:0, money:1500, alive:true, ai:false},
+    {name:"Convidado", pos:0, money:1500, alive:true, ai:false}
+  ];
+  owned = {}; houses = {}; inPrison=[0,0,0,0]; prisonTries=[0,0,0,0];
+  cur=0; rolled=false; extraTurn=false; gameOver=false;
+  document.getElementById("setup").style.display="none";
+  log("🌐 Ligação online estabelecida! Boa sorte.");
+  setMsg(NET.mode==="host" ? "És o Anfitrião (vermelho). O Convidado é azul." : "És o Convidado (azul). O Anfitrião é vermelho.");
+  renderPlayers(); renderBoard(); updateTurn();
+}
+function netHostMsg(d){
+  if(d.cmd==="roll" && cur===1 && !animating) doRoll();
+  else if(d.cmd==="end" && cur===1) endTurn();
+  else if(d.cmd==="buy" && cur===1) buyProperty();
+  else if(d.cmd==="pass"){ log(players[1].name+" não comprou a propriedade."); updateTurn(); }
+  else if(d.cmd==="build" && cur===1) buildHouse();
+  else if(d.cmd==="hotel" && cur===1) buyHotel();
+  else if(d.cmd==="sell" && cur===1) sellProperty(d.pos);
+  else if(d.cmd==="trade" && cur===1) proposeTrade(d.myPos, 0, d.theirPos);
+  else if(d.cmd==="tradeYes" && cur===1){ swapProps(d.myPos, 0, d.theirPos); setMsg("Permuta aceite!"); }
+  else if(d.cmd==="tradeNo") log(players[1].name+" recusou a permuta. 🚫");
+}
+function netGuestMsg(d){
+  if(d.t==="state") applyState(d);
+  else if(d.t==="ask") handleAsk(d);
+  else if(d.t==="over"){ gameOver=true; renderPlayers(); }
+}
+function applyState(d){
+  d.players.forEach((x,i)=>{ if(players[i]){ players[i].name=x.n; players[i].pos=x.pos; players[i].money=x.m; players[i].alive=x.a; } });
+  inPrison=d.ip; prisonTries=d.pt; owned=d.ow; houses=d.hs;
+  cur=d.cur; rolled=d.rolled; extraTurn=d.extra; gameOver=!!d.over;
+  document.getElementById("diceResult").textContent = d.dice;
+  if(d.log && d.log!==lastLogLine){
+    lastLogLine=d.log;
+    const el=document.createElement("div"); el.textContent=d.log; logEl.prepend(el);
+  }
+  setMsg(d.msg||"");
+  renderBoard(); renderPlayers(); updateTurn();
+}
+function handleAsk(d){
+  if(d.kind==="buy"){
+    showCard("Comprar propriedade","🏠",
+      d.name+" custa "+d.price+"€. Tens "+d.money+"€. Queres comprar?",
+      ()=> netSend({cmd:"pass"}),
+      ()=> netSend({cmd:"buy"}),
+      "Comprar","Não");
+  } else if(d.kind==="info"){
+    showCard(d.title, d.emoji, d.text);
+  } else if(d.kind==="trade"){
+    showCard("Proposta de permuta","🤝",
+      d.from+" propõe: ficas com "+d.myName+", ele fica com "+d.theirName+". Aceitas?",
+      ()=> netSend({cmd:"tradeNo"}),
+      ()=> netSend({cmd:"tradeYes", myPos:d.myPos, theirPos:d.theirPos}),
+      "Aceitar","Recusar");
+  }
+}
+function netBroadcast(){
+  if(NET.mode!=="host" || !NET.ch || NET.ch.readyState!=="open") return;
+  const dice = document.getElementById("diceResult").textContent;
+  NET.ch.send(JSON.stringify({
+    t:"state",
+    players: players.map(x=>({n:x.name,pos:x.pos,m:x.money,a:x.alive})),
+    ip:inPrison, pt:prisonTries, ow:owned, hs:houses, cur, rolled, extra:extraTurn,
+    over:gameOver,
+    dice, log:lastLogLine, msg:document.getElementById("msg").textContent
+  }));
+}
+document.getElementById("hostBtn").onclick = netHostStart;
+document.getElementById("joinBtn").onclick = netGuestJoin;
+
+/* ---------- modo rápido via servidor (sinalização automática) ---------- */
+function srvMsg(t){ document.getElementById("srvBox").innerHTML = "<p class='netHint'>"+t+"</p>"; }
+function srvBase(){
+  let v = document.getElementById("srvUrl").value.trim().replace(/\/+$/,"");
+  // srv na query (partilha de link) tem prioridade
+  const q = location.search.match(/[?&]srv=([^&]+)/);
+  if(!v && q) v = decodeURIComponent(q[1]);
+  if(!v && location.protocol.indexOf("http")===0 && !location.search.includes("sala=")) v = location.origin;
+  return v;
+}
+async function srvHost(){
+  const base = srvBase();
+  if(!base){ srvMsg("Indica o URL do servidor (ou abre o jogo a partir do servidor)."); return; }
+  try{
+    srvMsg("A criar sala...");
+    NET.mode = "host"; NET.me = 0;
+    NET.pc = newPC(); NET.ch = NET.pc.createDataChannel("game"); wireChannelHost();
+    const offer = await NET.pc.createOffer();
+    await NET.pc.setLocalDescription(offer);
+    await gatherDone(NET.pc);
+    const r = await fetch(base+"/create",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({offer:NET.pc.localDescription})});
+    const d = await r.json();
+    if(!d.code) throw new Error(d.erro||"erro no servidor");
+    // o link usa o endereço do próprio jogo (se servido por http) e inclui o servidor de sinalização
+    const linkBase = (location.protocol.indexOf("http")===0) ? location.origin : base;
+    const link = linkBase+"/?sala="+d.code+"&srv="+encodeURIComponent(base);
+    srvMsg("✅ Sala criada! Envia esta ligação ao adversário:<br><textarea readonly style='width:100%;height:34px;font-size:10px;' onclick='this.select()'>"+link+"</textarea><br>A aguardar adversário...");
+    log("⏳ Sala "+d.code+" criada, à espera do adversário.");
+    const poll = setInterval(async ()=>{
+      try{
+        const st = await (await fetch(base+"/status?code="+d.code)).json();
+        if(st.answer){
+          clearInterval(poll);
+          await NET.pc.setRemoteDescription(st.answer);
+          srvMsg("Ligado!");
+        }
+      }catch(e){}
+    },1500);
+  }catch(e){ srvMsg("Erro: "+(e.message||e)); NET.mode=null; }
+}
+async function srvJoin(code){
+  const base = srvBase();
+  if(!base){ srvMsg("Indica o URL do servidor."); return; }
+  try{
+    code = (code||"").trim().toUpperCase();
+    if(!code){ srvMsg("Escreve o código da sala."); return; }
+    srvMsg("A entrar na sala "+code+"...");
+    const of = await (await fetch(base+"/offer?code="+encodeURIComponent(code))).json();
+    if(!of.offer){ srvMsg("Sala não encontrada. Verifica o código."); return; }
+    NET.mode = "guest"; NET.me = 1;
+    NET.pc = newPC();
+    NET.pc.ondatachannel = e=>{ NET.ch=e.channel; NET.ch.onopen=startOnlineGame; NET.ch.onmessage=ev=>{ try{ netGuestMsg(JSON.parse(ev.data)); }catch(err){} }; };
+    await NET.pc.setRemoteDescription(of.offer);
+    const ans = await NET.pc.createAnswer();
+    await NET.pc.setLocalDescription(ans);
+    await gatherDone(NET.pc);
+    await fetch(base+"/answer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:code,answer:NET.pc.localDescription})});
+    srvMsg("Resposta enviada! A ligar...");
+  }catch(e){ srvMsg("Erro: "+(e.message||e)); NET.mode=null; }
+}
+document.getElementById("srvHost").onclick = srvHost;
+document.getElementById("srvJoin").onclick = ()=> srvJoin(document.getElementById("roomCode").value);
+// entrar automaticamente se o URL tiver ?sala=XXXX
+(function(){
+  if(location.protocol.indexOf("http")!==0) return;
+  const m = location.search.match(/[?&]sala=([A-Za-z0-9]+)/);
+  if(m){
+    document.getElementById("setup").style.display="flex";
+    document.getElementById("roomCode").value = m[1].toUpperCase();
+    setTimeout(()=> srvJoin(m[1]), 600);
+  }
+})();
+
+/* ================= SETUP ================= */
+document.querySelectorAll(".numBtn").forEach(b=>{
+  b.onclick = ()=>{
+    const nP = +b.dataset.n;
+    const box = document.getElementById("names");
+    box.innerHTML = "";
+    const total = nP===1 ? 4 : nP;
+    for(let i=0;i<total;i++){
+      const row = document.createElement("div");
+      row.style.display = "flex"; row.style.gap = "6px"; row.style.justifyContent = "center";
+      row.style.alignItems = "center"; row.style.margin = "4px 0";
+      const inp = document.createElement("input");
+      inp.id = "name"+i;
+      inp.value = (nP===1 ? (i===0?"Tu":NAMES[i]) : NAMES[i]);
+      const tog = document.createElement("button");
+      tog.id = "ai"+i;
+      tog.dataset.ai = (i>0) ? "1" : "0";
+      tog.textContent = (i>0) ? "🤖 IA" : "👤 Humano";
+      tog.style.cssText = "background:#334155;color:#fff;border:none;border-radius:8px;padding:8px 10px;font-size:12px;cursor:pointer;font-weight:700;";
+      tog.onclick = ()=>{
+        tog.dataset.ai = tog.dataset.ai==="1" ? "0" : "1";
+        tog.textContent = tog.dataset.ai==="1" ? "🤖 IA" : "👤 Humano";
+        if(tog.dataset.ai==="1" && inp.value===NAMES[i]) inp.value = NAMES[i]+" (IA)";
+        if(tog.dataset.ai==="0") inp.value = inp.value.replace(" (IA)","");
+      };
+      row.appendChild(inp); row.appendChild(tog);
+      box.appendChild(row);
+    }
+    const sb = document.getElementById("startBtn");
+    sb.style.display = "inline-block";
+    sb.onclick = ()=>{
+      SFX.card();
+      players = [];
+      for(let i=0;i<total;i++)
+        players.push({
+          name: document.getElementById("name"+i).value||NAMES[i],
+          pos:0, money:1500, alive:true,
+          ai: nP===1 ? i>0 : document.getElementById("ai"+i).dataset.ai==="1"
+        });
+      document.getElementById("setup").style.display="none";
+      log("🎲 O jogo começou! Boa sorte a todos.");
+      renderPlayers(); renderBoard(); updateTurn();
+      if(players[0].ai) aiTurn();
+    };
+  };
+});
+
+/* ================= TABULEIRO ================= */
+function posToGrid(p){
+  if(p===0) return {r:11,c:11};
+  if(p<=10) return {r:11, c:11-p};
+  if(p<=20) return {r:11-(p-10), c:1};
+  if(p<=30) return {r:1, c:1+(p-20)};
+  return {r:1+(p-30), c:11};
+}
+function sideOf(p){ return p<=10?"bottom":p<=20?"left":p<=30?"top":"right"; }
+function renderBoard(){
+  boardEl.innerHTML = "";
+  // célula central (span 9x9, posições explícitas para o fluxo da grelha)
+  const centerCell = document.createElement("div");
+  centerCell.className = "sq center";
+  centerCell.style.gridColumn = "2 / span 9";
+  centerCell.style.gridRow = "2 / span 9";
+  centerCell.innerHTML =
+    "<div id='centerLogo'>MONOPÓLIO PT<br><small style='font-size:9px;color:#fecaca;'>EDIÇÃO TEKKLE 🐶</small></div>"+
+    "<div id='tekkle'>"+
+      "<svg viewBox='0 0 160 120' width='150' height='112'>"+
+        "<ellipse class='dk-shadow' cx='80' cy='112' rx='52' ry='7' fill='#000'/>"+
+        "<g class='dk-earL'><ellipse cx='24' cy='52' rx='13' ry='32' fill='#5a3219' transform='rotate(-16 24 52)'/></g>"+
+        "<g class='dk-earR'><ellipse cx='136' cy='52' rx='13' ry='32' fill='#5a3219' transform='rotate(16 136 52)'/></g>"+
+        "<ellipse cx='80' cy='58' rx='52' ry='48' fill='#7b4a28'/>"+
+        "<ellipse cx='80' cy='60' rx='50' ry='46' fill='#8a5530'/>"+
+        "<path d='M34 58 Q34 26 80 24 Q126 26 126 58 Q126 100 80 102 Q34 100 34 58 Z' fill='#7b4a28'/>"+
+        "<ellipse cx='80' cy='74' rx='30' ry='24' fill='#a5714a'/>"+
+        "<g class='dk-eyeL'><ellipse cx='56' cy='52' rx='6' ry='7' fill='#2a1508'/><circle cx='58' cy='50' r='2' fill='#fff'/></g>"+
+        "<g class='dk-eyeR'><ellipse cx='104' cy='52' rx='6' ry='7' fill='#2a1508'/><circle cx='106' cy='50' r='2' fill='#fff'/></g>"+
+        "<path d='M62 40 Q80 32 98 40' stroke='#4a2a15' stroke-width='2.5' fill='none'/>"+
+        "<ellipse cx='80' cy='70' rx='9' ry='7' fill='#3f2712'/>"+
+        "<path d='M80 74 Q80 84 70 86 Q80 92 90 86 Q80 84 80 74' fill='#2a1508'/>"+
+        "<g class='dk-tongue'><ellipse cx='80' cy='94' rx='8' ry='7' fill='#e5756d'/></g>"+
+        "<ellipse cx='52' cy='66' rx='5' ry='3' fill='rgba(255,255,255,.12)'/>"+
+      "</svg>"+
+      "<div id='bark'>Au au! 🦴</div>"+
+      "<div id='tekkleName'>TEKKLE</div>"+
+    "</div>";
+  boardEl.appendChild(centerCell);
+  // 40 casas do anel, cada uma na sua posição exata
+  for(let p=0;p<40;p++){
+    const sq = BOARD[p];
+    const cell = document.createElement("div");
+    const {r,c} = posToGrid(p);
+    cell.style.gridRow = r; cell.style.gridColumn = c;
+    const corner = ["go","jail","free","gotojail"].includes(sq.t);
+    cell.className = "sq " + sideOf(p) + (corner?" corner":"");
+    let inner = "";
+    if(sq.g) inner += "<div class='bar group-"+sq.g+"'></div>";
+    if(corner) inner += "<div class='bar group-brown' style='height:100%;opacity:.12'></div>";
+    inner += "<div class='tokens'></div><div class='house3d'></div>";
+    let label = sq.n;
+    if(sq.e) label = sq.e+" "+label;
+    if(sq.p) label += "<div class='price'>"+sq.p+"€</div>";
+    if(sq.t==="tax") label += "<div class='price'>"+sq.amt+"€</div>";
+    cell.innerHTML = inner + "<div style='position:relative;z-index:1;'>"+label+"</div>";
+    cell.dataset.pos = p;
+    if(owned[p]!==undefined){ cell.classList.add("owned"); cell.style.color = COLORS[owned[p]]; }
+    boardEl.appendChild(cell);
+  }
+  placeTokens();
+}
+function cellAt(p){ return boardEl.querySelector("[data-pos='"+p+"']"); }
+function placeTokens(){
+  document.querySelectorAll(".tokens").forEach(t=>t.innerHTML="");
+  document.querySelectorAll(".house3d").forEach(h=>h.textContent="");
+  players.forEach((pl,i)=>{
+    if(!pl.alive) return;
+    const c = cellAt(pl.pos); if(!c) return;
+    const t = c.querySelector(".tokens"); if(!t) return;
+    const w = document.createElement("div");
+    w.className = "pinWrap" + (i===cur ? " cur":"");
+    w.style.setProperty("--pc", COLORS[i]);
+    w.title = pl.name;
+    w.innerHTML = "<div class='pinShadow'></div><div class='pin'><div class='pinBase'></div><div class='pinStem'></div><div class='pinHead'></div></div>";
+    t.appendChild(w);
+  });
+  for(const k in houses){
+    if(houses[k]>0){
+      const c = cellAt(+k);
+      if(c){ const h=c.querySelector(".house3d"); if(h) h.textContent = houses[k]>=5 ? "🏨" : "🏠".repeat(houses[k]); }
+    }
+  }
+}
+function shade(hex, amt){
+  const n = parseInt(hex.slice(1),16);
+  let r=(n>>16)+amt, g=((n>>8)&255)+amt, b=(n&255)+amt;
+  r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
+  return "#"+((r<<16)|(g<<8)|b).toString(16).padStart(6,"0");
+}
+document.getElementById("tiltBtn").onclick = ()=>{
+  const w = document.getElementById("boardWrap");
+  const angles = [[52,0],[40,8],[58,-8],[20,0],[70,0]];
+  w.dataset.i = ((+w.dataset.i||0)+1) % angles.length;
+  const [x,z] = angles[w.dataset.i];
+  w.style.transform = "rotateX("+x+"deg) rotateZ("+z+"deg)";
+};
+
+/* ================= PAINEL ================= */
+function renderPlayers(){
+  const box = document.getElementById("players"); box.innerHTML="";
+  players.forEach((p,i)=>{
+    const d = document.createElement("div");
+    d.className = "pcard" + (i===cur?" active":"") + (p.alive?"":" dead");
+    d.style.borderLeftColor = COLORS[i];
+    d.innerHTML = "<div class='pchip' style='background:"+COLORS[i]+"'></div>"+
+      "<b>"+p.name+(p.ai?" 🤖":"")+"</b>"+
+      "<span style='margin-left:auto;font-weight:800;'>"+(p.alive?money(p.money):"falido")+"</span>"+
+      (inPrison[i]?"<span title='na cadeia'>⛓️</span>":"");
+    box.appendChild(d);
+  });
+}
+function curPlayer(){ return players[cur]; }
+function updateTurn(){
+  const p = curPlayer();
+  if(!p||gameOver){ netBroadcast(); return; }
+  const myTurn = !NET.mode || cur===NET.me;
+  document.getElementById("turnInfo").textContent = "🎯 Turno: "+p.name+((NET.mode&&myTurn)?" (tu)":"")+" • "+money(p.money)+" • casa "+(p.pos+1)+"/40";
+  const human = !p.ai && myTurn;
+  document.getElementById("rollBtn").disabled = rolled||animating;
+  document.getElementById("rollBtn").hidden = !human;
+  document.getElementById("endBtn").disabled = !rolled;
+  document.getElementById("endBtn").hidden = !human;
+  document.getElementById("buildBtn").hidden = !human;
+  document.getElementById("buildBtn").disabled = !canBuild(p);
+  const hb = document.getElementById("hotelBtn");
+  hb.hidden = !human;
+  hb.disabled = !canBuyHotel(p);
+  const mg = document.getElementById("mgmtBtn");
+  mg.hidden = !human;
+  mg.disabled = animating;
+  renderPlayers();
+  netBroadcast();
+}
+function setMsg(t){ document.getElementById("msg").textContent = t; }
+
+/* ================= FLUXO ================= */
+document.getElementById("rollBtn").onclick = ()=>{
+  if(NET.mode==="guest"){ netSend({cmd:"roll"}); return; }
+  if(!animating) doRoll();
+};
+document.getElementById("endBtn").onclick = ()=>{
+  if(NET.mode==="guest"){ netSend({cmd:"end"}); return; }
+  endTurn();
+};
+document.getElementById("buildBtn").onclick = ()=>{
+  if(NET.mode==="guest"){ netSend({cmd:"build"}); return; }
+  buildHouse();
+};
+document.getElementById("hotelBtn").onclick = ()=>{
+  if(NET.mode==="guest"){ netSend({cmd:"hotel"}); return; }
+  buyHotel();
+};
+
+async function doRoll(){
+  const p = curPlayer();
+  const d1 = 1+Math.floor(Math.random()*6);
+  const d2 = 1+Math.floor(Math.random()*6);
+  SFX.dice();
+  document.getElementById("diceResult").textContent = "…";
+  showDie("die1", d1, true); showDie("die2", d2, true);
+  await sleep(1050);
+  document.getElementById("diceResult").textContent = d1+d2;
+  log(p.name+" lançou "+d1+"+"+d2+" = "+(d1+d2)+".");
+
+  if(inPrison[cur]){
+    if(d1===d2){
+      log(p.name+" saiu da cadeia com dados iguais! 🎉");
+      inPrison[cur]=0; prisonTries[cur]=0;
+    } else {
+      prisonTries[cur]++;
+      if(prisonTries[cur]>=3){
+        log(p.name+" paga 50€ e sai da cadeia.");
+        SFX.pay(); pay(p,50,null); inPrison[cur]=0; prisonTries[cur]=0;
+      } else {
+        log(p.name+" continua na cadeia ("+prisonTries[cur]+"/3 tentativas). ⛓️");
+        rolled = true; updateTurn(); return;
+      }
+    }
+  }
+
+  extraTurn = (d1===d2 && !inPrison[cur]);
+  if(extraTurn) log("🎲 Dados iguais! "+p.name+" joga outra vez.");
+  rolled = true;
+  await animateMove(p, d1+d2);
+  updateTurn();
+}
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+async function animateMove(p, steps){
+  animating = true;
+  const forward = steps>0;
+  const n = Math.abs(steps);
+  for(let s=0;s<n;s++){
+    p.pos = (p.pos + (forward?1:-1) + 40) % 40;
+    if(forward && p.pos===0){ p.money+=200; SFX.coin(); log(p.name+" passou pela Partida e recebeu 200€. 🪙"); }
+    placeTokens(); SFX.step();
+    await sleep(190);
+  }
+  const c = cellAt(p.pos);
+  if(c){ c.classList.remove("landed"); void c.offsetWidth; c.classList.add("landed"); }
+  await sleep(300);
+  await handleSquare(p);
+  animating = false;
+}
+
+async function handleSquare(p){
+  const sq = BOARD[p.pos];
+  if(!sq.t && sq.p){
+    const owner = owned[p.pos];
+    if(owner===undefined){
+      if(p.money >= sq.p){
+        if(p.ai){ buyProperty(); }
+        else if(NET.mode==="host" && cur===1){
+          netSend({t:"ask",kind:"buy",name:sq.n,price:sq.p,money:p.money});
+        }
+        else showBuyCard(sq);
+      } else if(!p.ai){
+        if(NET.mode==="host" && cur===1) netSend({t:"ask",kind:"info",title:"Sem dinheiro",emoji:"❌",text:"Não tens dinheiro para comprar "+sq.n+"."});
+        else showCard("Sem dinheiro","❌","Não tens dinheiro para comprar "+sq.n+".");
+      }
+    } else if(owner!==cur){
+      const rent = calcRent(p.pos);
+      log(p.name+" pagou "+money(rent)+" de renda a "+players[owner].name+". 💸");
+      SFX.pay(); pay(p, rent, players[owner]);
+      flashCard(players[owner], "pos", rent);
+    }
+  } else if(sq.t==="chance"){ await drawCard(CHANCE,"Sorte","❓"); }
+  else if(sq.t==="chest"){ await drawCard(CHEST,"Caixa Comunitária","🎁"); }
+  else if(sq.t==="tax"){
+    log(p.name+" pagou "+money(sq.amt)+" de imposto. 🧾");
+    SFX.pay(); pay(p, sq.amt, null);
+  } else if(sq.t==="gotojail"){
+    SFX.jail(); goJail(p);
+    if(!p.ai){
+      if(NET.mode==="host" && cur===1) netSend({t:"ask",kind:"info",title:"Vai para a Cadeia",emoji:"🚔",text:"Vais direto à cadeia, sem passar pela Partida!"});
+      else showCard("Vai para a Cadeia","🚔","Vais direto à cadeia, sem passar pela Partida!");
+    }
+  } else if(sq.t==="free"){ log(p.name+" descansa na Paragem Livre. ☕"); }
+  placeTokens();
+  checkBankrupt(p);
+}
+function flashCard(pl){
+  const cards = document.querySelectorAll(".pcard");
+  // só efeito visual rápido
+}
+
+function calcRent(pos){
+  const sq = BOARD[pos], owner = owned[pos];
+  if(sq.g==="rail"){
+    const cnt = Object.keys(owned).filter(k=>owned[k]===owner && BOARD[+k].g==="rail").length;
+    return 25 * Math.pow(2,cnt-1);
+  }
+  if(sq.g==="util"){
+    const cnt = Object.keys(owned).filter(k=>owned[k]===owner && BOARD[+k].g==="util").length;
+    const v = +document.getElementById("diceResult").textContent || 7;
+    return v * (cnt===2?10:4);
+  }
+  return Math.round(sq.r * GROUPS[sq.g].rentMult[houses[pos]||0]);
+}
+
+function buyProperty(){
+  const p = curPlayer(), pos = p.pos, sq = BOARD[pos];
+  if(p.money < sq.p){ setMsg("Dinheiro insuficiente!"); return; }
+  p.money -= sq.p; owned[pos] = cur;
+  SFX.coin();
+  log(p.name+" comprou "+sq.n+" por "+money(sq.p)+". 🏠");
+  setMsg("Compraste "+sq.n+"!");
+  renderBoard(); updateTurn();
+}
+
+function pay(p, amount, toPlayer){
+  p.money -= amount;
+  if(toPlayer) toPlayer.money += amount;
+  renderPlayers();
+}
+
+function goJail(p){
+  p.pos = 10; inPrison[cur]=1; prisonTries[cur]=0; extraTurn = false;
+  log(p.name+" foi para a Cadeia! ⛓️");
+  placeTokens();
+}
+
+async function drawCard(deck, title, emoji){
+  const c = deck[Math.floor(Math.random()*deck.length)];
+  const p = curPlayer();
+  log(title+": "+c.t);
+  SFX.card();
+  const apply = async ()=>{
+    if(c.gain){ if(c.gain>0) SFX.coin(); else SFX.pay(); pay(p, c.gain, null); }
+    if(c.birthday){
+      players.forEach((q,i)=>{ if(i!==cur && q.alive) pay(q, c.birthday, p); });
+      const n = players.filter(q=>q.alive).length-1;
+      p.money += c.birthday*n; SFX.coin(); renderPlayers();
+    }
+    if(c.rail){
+      let np = p.pos+1;
+      while(BOARD[np%40].g!=="rail") np++;
+      await animateMove(p, (np%40 - p.pos + 40)%40 || 40);
+    }
+    if(c.go !== undefined) await animateMove(p, (c.go - p.pos + 40)%40 || 40);
+    if(c.move) await animateMove(p, c.move);
+    checkBankrupt(p); updateTurn();
+  };
+  if(p.ai){ await sleep(900); await apply(); }
+  else await showCard(title, emoji, c.t, apply);
+}
+
+const MAXH = 3; // máximo de casas por terreno antes do hotel
+
+function myCompleteGroups(){
+  const myGroups = {};
+  Object.keys(owned).forEach(k=>{
+    const g = BOARD[+k].g;
+    if(owned[k]===cur && g && g!=="rail" && g!=="util") myGroups[g]=(myGroups[g]||0)+1;
+  });
+  const complete = [];
+  for(const g in myGroups) if(myGroups[g]===GROUPS[g].count) complete.push(g);
+  return complete;
+}
+
+function canBuild(p){
+  const groups = myCompleteGroups();
+  for(const g of groups){
+    if(p.money < HOUSE_COST) continue;
+    for(const k in owned)
+      if(owned[k]===cur && BOARD[+k].g===g && (houses[k]||0)<MAXH) return true;
+  }
+  return false;
+}
+
+function canBuyHotel(p){
+  const groups = myCompleteGroups();
+  for(const g of groups){
+    const props = Object.keys(owned).filter(k=>owned[k]===cur && BOARD[+k].g===g);
+    if(props.some(k=>(houses[k]||0)===MAXH)) return g; // terreno com 3 casas pronto para hotel
+  }
+  return null;
+}
+
+function buildHouse(){
+  const p = curPlayer();
+  const groups = myCompleteGroups();
+  for(const g of groups){
+    const opts = Object.keys(owned).filter(k=>owned[k]===cur && BOARD[+k].g===g && (houses[k]||0)<MAXH)
+      .sort((a,b)=>(houses[a]||0)-(houses[b]||0));
+    if(opts.length){
+      const k = opts[0];
+      p.money -= HOUSE_COST; houses[k] = (houses[k]||0)+1;
+      SFX.house();
+      log(p.name+" construiu uma casa em "+BOARD[k].n+" ("+houses[k]+"/"+MAXH+"). 🏠");
+      setMsg("Casa construída em "+BOARD[k].n+"!");
+      renderBoard(); updateTurn();
+      if(canBuyHotel(p)) setMsg("Bairro pronto! Podes trocar por um hotel 🏨");
+      return;
+    }
+  }
+}
+
+function buyHotel(){
+  const p = curPlayer();
+  const g = canBuyHotel(p);
+  if(!g) return;
+  const k = Object.keys(owned)
+    .find(k=>owned[k]===cur && BOARD[+k].g===g && (houses[k]||0)===MAXH);
+  houses[k] = 5;
+  SFX.house();
+  log(p.name+" trocou as 3 casas de "+BOARD[k].n+" por um HOTEL! 🏨");
+  setMsg("Hotel construído em "+BOARD[k].n+"!");
+  renderBoard(); updateTurn();
+}
+
+
+function checkBankrupt(p){
+  if(p.money < 0 && p.alive){
+    p.alive = false;
+    SFX.bust();
+    log("💸 "+p.name+" faliu! As suas propriedades voltam ao banco.");
+    Object.keys(owned).forEach(k=>{ if(owned[k]===cur){ delete owned[k]; delete houses[k]; } });
+    inPrison[cur]=0;
+    const cards = document.getElementById("players").children;
+    renderBoard(); renderPlayers();
+    if(!p.ai) showCard("Falência","💸",p.name+", faliu! Ficas fora do jogo.");
+    checkWinner();
+  }
+}
+function checkWinner(){
+  const alive = players.filter(p=>p.alive);
+  if(alive.length===1){
+    gameOver = true;
+    netBroadcast();
+    SFX.win(); confettiBurst();
+    showCard("🏆 Fim do jogo!","🏆", alive[0].name+" venceu o Monopólio PT com "+money(alive[0].money)+"!");
+    log("🏆 "+alive[0].name+" VENCEU!");
+  }
+}
+function endTurn(){
+  const p = curPlayer();
+  if(gameOver) return;
+  if(extraTurn && p.alive){
+    log(p.name+" joga novamente (dados iguais). 🎲");
+    rolled = false; extraTurn = false;
+    if(p.ai) setTimeout(aiTurn, 700);
+  } else {
+    extraTurn = false; rolled = false;
+    cur = nextAlive();
+    document.getElementById("diceResult").textContent = "🎲";
+    if(curPlayer().ai) setTimeout(aiTurn, 800);
+  }
+  updateTurn();
+}
+function nextAlive(){
+  let n = cur;
+  do { n = (n+1)%players.length; } while(!players[n].alive);
+  return n;
+}
+
+/* ================= IA ================= */
+async function aiTurn(){
+  try{
+    const p = curPlayer();
+    if(!p || !p.ai || !p.alive || gameOver) return;
+    await doRoll();
+    await sleep(400);
+    if(curPlayer()===p && p.alive && canBuyHotel(p)) buyHotel();
+    if(curPlayer()===p && p.alive && canBuild(p) && p.money > 400) buildHouse();
+    await sleep(400);
+    if(players[cur]===p && players[cur].ai && !animating) endTurn();
+  }catch(e){
+    console.error("Erro no turno da IA:", e);
+    log("⚠️ Erro no turno de "+(curPlayer()?curPlayer().name:"IA")+" — turno passado.");
+    rolled = true;
+    if(players[cur].ai) endTurn();
+  }
+}
+
+/* ================= GESTAO: VENDER / PERMUTAR ================= */
+const mgmtEl = document.getElementById("mgmt");
+const mgmtBox = document.getElementById("mgmtBox");
+document.getElementById("mgmtBtn").onclick = ()=> openMgmt();
+
+function myProps(i){ return Object.keys(owned).filter(k=>owned[k]===i).map(Number); }
+function propValue(pos){ return BOARD[pos].p + (houses[pos]||0)*HOUSE_COST; }
+function houseLabel(h){ return h>=5 ? "hotel" : h+" casa(s)"; }
+
+function openMgmt(){
+  const p = curPlayer();
+  const mine = myProps(cur);
+  let html = "<h3>💼 Propriedades de "+p.name+"</h3>";
+  if(mine.length===0){
+    html += "<p style='color:#94a3b8'>Ainda nao tens propriedades para gerir.</p>";
+  } else {
+    html += "<h4>🏦 Vender ao banco (metade do valor)</h4>";
+    mine.forEach(pos=>{
+      const sq = BOARD[pos]; const hs = houses[pos]||0;
+      const sell = Math.floor(sq.p/2) + hs*Math.floor(HOUSE_COST/2);
+      html += "<div class='mgRow'><div class='mgDot group-"+(sq.g||"rail")+"'></div>"+
+        "<span>"+sq.n+(hs? " ("+houseLabel(hs)+")":"")+"</span>"+
+        "<button class='mgBtn red' data-sell='"+pos+"'>Vender +"+sell+"€</button></div>";
+    });
+  }
+  const others = players.map((q,i)=>({q,i})).filter(x=>x.i!==cur && x.q.alive);
+  if(mine.length && others.some(x=>myProps(x.i).length)){
+    html += "<h4>🤝 Permutar terrenos</h4>";
+    html += "<div class='tradeRow'>Das: <select id='trMine'>"+
+      mine.map(pos=>"<option value='"+pos+"'>"+BOARD[pos].n+(houses[pos]?" ("+houseLabel(houses[pos])+")":"")+"</option>").join("")+
+      "</select></div>";
+    html += "<div class='tradeRow'>Recebes de: <select id='trP'>"+
+      others.map(x=>"<option value='"+x.i+"'>"+x.q.name+"</option>").join("")+"</select>"+
+      "<select id='trTheirs'></select></div>";
+    html += "<div class='tradeRow'><button class='mgBtn' id='trGo'>✉ Propor permuta</button></div>";
+  }
+  html += "<button class='closeBtn' id='mgmtClose'>Fechar</button>";
+  mgmtBox.innerHTML = html;
+  mgmtEl.style.display = "flex";
+  mgmtBox.querySelectorAll("[data-sell]").forEach(b=>{
+    b.onclick = ()=> sellProperty(+b.dataset.sell);
+  });
+  const trP = mgmtBox.querySelector("#trP");
+  if(trP){
+    const fillTheirs = ()=>{
+      const sel = mgmtBox.querySelector("#trTheirs");
+      sel.innerHTML = myProps(+trP.value).map(pos=>"<option value='"+pos+"'>"+BOARD[pos].n+(houses[pos]?" ("+houseLabel(houses[pos])+")":"")+"</option>").join("");
+    };
+    trP.onchange = fillTheirs;
+    fillTheirs();
+    mgmtBox.querySelector("#trGo").onclick = ()=>{
+      const myPos = +mgmtBox.querySelector("#trMine").value;
+      const otherIdx = +trP.value;
+      const theirSel = mgmtBox.querySelector("#trTheirs");
+      if(!theirSel.value){ setMsg("Escolhe uma propriedade do adversario."); return; }
+      proposeTrade(myPos, otherIdx, +theirSel.value);
+    };
+  }
+  mgmtBox.querySelector("#mgmtClose").onclick = ()=>{ mgmtEl.style.display="none"; };
+}
+
+function sellProperty(pos){
+  if(NET.mode==="guest"){ netSend({cmd:"sell",pos}); mgmtEl.style.display="none"; return; }
+  const p = curPlayer();
+  const sq = BOARD[pos];
+  const hs = houses[pos]||0;
+  const total = Math.floor(sq.p/2) + hs*Math.floor(HOUSE_COST/2);
+  delete owned[pos]; delete houses[pos];
+  p.money += total;
+  SFX.coin();
+  log(p.name+" vendeu "+sq.n+" ao banco por "+money(total)+". 🏦");
+  renderBoard(); renderPlayers(); updateTurn();
+  openMgmt();
+}
+
+function swapProps(myPos, otherIdx, theirPos){
+  owned[myPos] = otherIdx;
+  owned[theirPos] = cur;
+  SFX.card();
+  log("🤝 Permuta: "+players[cur].name+" deu "+BOARD[myPos].n+" e recebeu "+BOARD[theirPos].n+" de "+players[otherIdx].name+".");
+  renderBoard(); renderPlayers(); updateTurn();
+}
+
+function groupCompleteAfter(idx, theirPos, myPos){
+  const g = BOARD[myPos].g;
+  if(!g || g==="rail" || g==="util") return false;
+  let cnt = 0;
+  Object.keys(owned).forEach(k=>{
+    if(owned[k]===idx && +k!==theirPos && BOARD[+k].g===g) cnt++;
+  });
+  cnt++; // recebe myPos
+  return cnt >= GROUPS[g].count;
+}
+
+function proposeTrade(myPos, otherIdx, theirPos){
+  if(NET.mode==="guest"){ netSend({cmd:"trade",myPos,theirPos}); mgmtEl.style.display="none"; return; }
+  mgmtEl.style.display = "none";
+  const give = propValue(myPos), gain = propValue(theirPos);
+  const other = players[otherIdx];
+  if(other.ai){
+    const completes = groupCompleteAfter(otherIdx, theirPos, myPos);
+    // do ponto de vista da IA: recebe 'give' e entrega 'gain'
+    if(give + 60 >= gain || completes){
+      log(other.name+" (IA) aceitou a permuta. 🤝");
+      swapProps(myPos, otherIdx, theirPos);
+      setMsg("Permuta aceite!");
+    } else {
+      log(other.name+" (IA) recusou a permuta. 🚫");
+      setMsg("Permuta recusada!");
+      SFX.pay();
+    }
+  } else if(NET.mode==="host" && otherIdx===1){
+    netSend({t:"ask",kind:"trade",from:players[cur].name,myName:BOARD[myPos].n,theirName:BOARD[theirPos].n,myPos,theirPos});
+    log("Proposta de permuta enviada ao convidado... 📨");
+  } else {
+    showCard("Proposta de permuta","🤝",
+      other.name+": aceitas trocar "+BOARD[theirPos].n+" por "+BOARD[myPos].n+" (de "+players[cur].name+")?",
+      ()=> log(other.name+" recusou a permuta. 🚫"),
+      ()=>{ swapProps(myPos, otherIdx, theirPos); setMsg("Permuta aceite!"); },
+      "Aceitar", "Recusar");
+  }
+}
+
+/* ================= CARTAS ================= */
+const ov = document.getElementById("overlay");
+function showCard(title, emoji, text, cb, altCb, altText, okText){
+  return new Promise(res=>{
+    document.getElementById("cardTitle").textContent = title;
+    document.getElementById("cardEmoji").textContent = emoji;
+    document.getElementById("cardText").textContent = text;
+    const okB = document.getElementById("cardBtnOk");
+    const buyB = document.getElementById("cardBtnBuy");
+    okB.textContent = okText || "OK";
+    const done = (fn)=>{ ov.style.display="none"; if(fn) fn(); res(); };
+    if(altCb){
+      buyB.textContent = altText || "Comprar";
+      buyB.style.display = "inline-block";
+      buyB.onclick = ()=> done(altCb);
+    } else {
+      buyB.style.display = "none";
+    }
+    okB.onclick = ()=> done(cb);
+    ov.style.display = "flex";
+  });
+}
+function showBuyCard(sq){
+  const p = curPlayer();
+  document.getElementById("cardTitle").textContent = "Comprar propriedade";
+  document.getElementById("cardEmoji").textContent = "🏠";
+  document.getElementById("cardText").textContent = sq.n+" custa "+money(sq.p)+". Tens "+money(p.money)+". Queres comprar?";
+  const okB = document.getElementById("cardBtnOk");
+  const buyB = document.getElementById("cardBtnBuy");
+  okB.textContent = "Não";
+  okB.onclick = ()=>{ ov.style.display="none"; log(p.name+" não comprou "+sq.n+"."); };
+  buyB.style.display = "inline-block";
+  buyB.onclick = ()=>{ ov.style.display="none"; buyProperty(); };
+  ov.style.display = "flex";
+}
+
+/* ================= CONFETTI ================= */
+function confettiBurst(){
+  const cv = document.getElementById("confetti");
+  cv.style.display = "block";
+  const ctx = cv.getContext("2d");
+  cv.width = innerWidth; cv.height = innerHeight;
+  const parts = [];
+  for(let i=0;i<160;i++)
+    parts.push({x:Math.random()*cv.width, y:-20-Math.random()*200, v:2+Math.random()*4,
+      s:4+Math.random()*6, c:COLORS.concat(["#fbbf24","#fff"])[Math.floor(Math.random()*6)],
+      r:Math.random()*Math.PI, vr:(Math.random()-.5)*0.2});
+  let frames = 0;
+  (function loop(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    parts.forEach(pt=>{
+      pt.y += pt.v; pt.x += Math.sin(pt.y/20); pt.r += pt.vr;
+      ctx.save(); ctx.translate(pt.x,pt.y); ctx.rotate(pt.r);
+      ctx.fillStyle = pt.c; ctx.fillRect(-pt.s/2,-pt.s/2,pt.s,pt.s*0.6);
+      ctx.restore();
+    });
+    frames++;
+    if(frames < 400) requestAnimationFrame(loop);
+    else { ctx.clearRect(0,0,cv.width,cv.height); cv.style.display="none"; }
+  })();
+}
+
+renderBoard();
+
+/* ================= MOBILE: ajuste do tabuleiro ao ecrã ================= */
+const BW = 725; // largura total do tabuleiro
+let PROJH = 0;
+function fitBoard(remeasure){
+  const scene = document.getElementById("scene");
+  if(remeasure || !PROJH){
+    scene.style.transform = "none";
+    PROJH = scene.getBoundingClientRect().height || 550;
+  }
+  const s = Math.min(1, (window.innerWidth-12)/BW);
+  scene.style.transform = "scale("+s+")";
+  scene.style.width = (BW*s)+"px";
+  scene.style.height = (PROJH*s)+"px";
+}
+window.addEventListener("resize", ()=> fitBoard(false));
+document.getElementById("tiltBtn").addEventListener("click", ()=> setTimeout(()=> fitBoard(true), 850));
+fitBoard(true);
+</script>
+</body>
+</html>
